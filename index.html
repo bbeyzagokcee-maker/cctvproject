@@ -1,0 +1,1196 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CCTV Storage Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Source+Sans+3:wght@300;400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+<style>
+  :root {
+    --red: #E8384F;
+    --red-dark: #C0253B;
+    --red-light: #FF6B7A;
+    --navy: #0D1B2A;
+    --navy-mid: #162435;
+    --navy-light: #1E3048;
+    --steel: #2A4060;
+    --accent: #00C9B1;
+    --accent2: #4FC3F7;
+    --text: #E8EDF3;
+    --text-muted: #8BA0B8;
+    --border: #2A4060;
+    --card-bg: #162435;
+    --input-bg: #0D1B2A;
+    --shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Source Sans 3', sans-serif;
+    background: var(--navy);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,201,177,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,201,177,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  header {
+    position: relative;
+    z-index: 10;
+    background: linear-gradient(135deg, #0A1520 0%, var(--navy-mid) 100%);
+    border-bottom: 2px solid var(--red);
+    padding: 0;
+    overflow: hidden;
+  }
+  header::after {
+    content: '';
+    position: absolute;
+    bottom: -2px; left: 0; right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, var(--red), var(--accent), var(--accent2), var(--red));
+    background-size: 200% 100%;
+    animation: shimmer 4s linear infinite;
+  }
+  @keyframes shimmer { 0%{background-position:0 0} 100%{background-position:200% 0} }
+
+  .header-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 28px 40px;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+  }
+  .header-icon {
+    width: 60px; height: 60px;
+    background: linear-gradient(135deg, var(--red), var(--red-dark));
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 28px;
+    box-shadow: 0 4px 20px rgba(232,56,79,0.4);
+    flex-shrink: 0;
+  }
+  .header-text h1 {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 2.2rem;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #fff;
+    line-height: 1;
+  }
+  .header-text h1 span { color: var(--red-light); }
+  .header-text p {
+    margin-top: 6px;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    letter-spacing: 0.5px;
+  }
+
+  main {
+    position: relative;
+    z-index: 1;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 40px 40px 60px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 32px;
+    align-items: start;
+  }
+
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+  .card-header {
+    background: linear-gradient(90deg, var(--red) 0%, var(--red-dark) 100%);
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .card-header h2 {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: #fff;
+  }
+  .card-header .icon { font-size: 1.2rem; }
+  .card-body { padding: 28px 24px; }
+
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .form-group { display: flex; flex-direction: column; gap: 8px; }
+  .form-group.full { grid-column: 1 / -1; }
+
+  label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  label span { color: var(--red-light); margin-left: 2px; }
+
+  input, select {
+    background: var(--input-bg);
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    color: var(--text);
+    font-family: 'Source Sans 3', sans-serif;
+    font-size: 1rem;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    outline: none;
+    width: 100%;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+  select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%238BA0B8' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    padding-right: 40px;
+    cursor: pointer;
+  }
+  select option { background: var(--navy-mid); }
+
+  input:focus, select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(0,201,177,0.12);
+  }
+  input.error { border-color: var(--red); box-shadow: 0 0 0 3px rgba(232,56,79,0.15); }
+
+  .error-msg {
+    font-size: 0.75rem;
+    color: var(--red-light);
+    display: none;
+    align-items: center;
+    gap: 4px;
+  }
+  .error-msg.show { display: flex; }
+
+  .divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border), transparent);
+    margin: 20px 0;
+  }
+
+  /* Custom bitrate input area */
+  .custom-bitrate-wrap {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+    background: rgba(0,201,177,0.05);
+    border: 1px solid rgba(0,201,177,0.2);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .custom-bitrate-wrap.visible { display: flex; }
+  .custom-bitrate-wrap label {
+    color: var(--accent);
+    font-size: 0.75rem;
+  }
+  .custom-bitrate-wrap .hint {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  /* Results */
+  .results-card .card-header { background: linear-gradient(90deg, var(--steel) 0%, #1a3050 100%); }
+
+  .result-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 4px;
+  }
+  .result-table thead tr { background: var(--navy); }
+  .result-table th {
+    padding: 12px 16px;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  .result-table th:last-child { text-align: right; }
+  .result-table td {
+    padding: 13px 16px;
+    font-size: 1rem;
+    border-bottom: 1px solid rgba(42,64,96,0.5);
+    transition: background 0.15s;
+  }
+  .result-table td:last-child { text-align: right; }
+  .result-table tr:hover td { background: rgba(0,201,177,0.04); }
+  .result-table tr:last-child td { border-bottom: none; }
+
+  .unit-label {
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700;
+    font-size: 1.1rem;
+    color: var(--accent);
+  }
+  .value-label {
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 600;
+    font-size: 1.2rem;
+    color: #fff;
+  }
+  .desc-label { font-size: 0.78rem; color: var(--text-muted); }
+
+  .result-table tr.highlight td { background: rgba(0,201,177,0.08); }
+  .result-table tr.highlight .value-label { color: var(--accent); font-size: 1.4rem; }
+
+  .summary-strip {
+    display: grid;
+    grid-template-columns: repeat(3,1fr);
+    gap: 1px;
+    background: var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 20px;
+  }
+  .summary-item {
+    background: var(--navy);
+    padding: 14px 16px;
+    text-align: center;
+  }
+  .summary-item .val {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--accent2);
+  }
+  .summary-item .lbl {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-top: 2px;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--text-muted);
+  }
+  .empty-state .icon { font-size: 3rem; margin-bottom: 12px; opacity: 0.4; }
+  .empty-state p { font-size: 0.9rem; }
+
+  .export-section { margin-top: 24px; }
+  .export-section h3 {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 12px;
+  }
+  .export-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 22px;
+    border: none;
+    border-radius: 8px;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-excel {
+    background: linear-gradient(135deg, #1D6F42, #217346);
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(29,111,66,0.3);
+  }
+  .btn-excel:hover:not(:disabled) { background: linear-gradient(135deg, #217346, #1a5c38); transform: translateY(-1px); }
+  .btn-pdf {
+    background: linear-gradient(135deg, #C0392B, #922B21);
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(192,57,43,0.3);
+  }
+  .btn-pdf:hover:not(:disabled) { background: linear-gradient(135deg, #a93226, #7b241c); transform: translateY(-1px); }
+
+  .formula-card { grid-column: 1 / -1; }
+  .formula-card .card-header { background: linear-gradient(90deg, #1a3050 0%, var(--navy-mid) 100%); }
+  .formula-body { display: grid; grid-template-columns: repeat(4,1fr); gap: 20px; }
+  .formula-item {
+    background: var(--navy);
+    border-radius: 10px;
+    padding: 16px;
+    border: 1px solid var(--border);
+  }
+  .formula-item h4 {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--red-light);
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .formula-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 0;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+  .formula-row span:last-child {
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 600;
+    color: var(--accent2);
+  }
+
+  footer {
+    position: relative;
+    z-index: 1;
+    text-align: center;
+    padding: 20px;
+    border-top: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    letter-spacing: 0.5px;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 30px; right: 30px;
+    background: var(--red);
+    color: #fff;
+    padding: 14px 22px;
+    border-radius: 10px;
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 600;
+    font-size: 1rem;
+    box-shadow: 0 8px 24px rgba(232,56,79,0.4);
+    transform: translateY(80px);
+    opacity: 0;
+    transition: all 0.3s;
+    z-index: 1000;
+    pointer-events: none;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.success { background: linear-gradient(135deg,#00C9B1,#0099A0); }
+
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; padding: 24px 20px; }
+    .formula-body { grid-template-columns: 1fr 1fr; }
+    .header-inner { padding: 20px 24px; flex-wrap: wrap; }
+    .form-grid { grid-template-columns: 1fr; }
+    .formula-card { grid-column: 1; }
+  }
+  @media (max-width: 500px) {
+    .formula-body { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="header-icon">📹</div>
+    <div class="header-text">
+      <h1>CCTV <span>STORAGE</span> CALCULATOR</h1>
+      <p>Storage Capacity Calculator for IP Camera Systems</p>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- FORM CARD -->
+  <div class="card">
+    <div class="card-header">
+      <span class="icon">⚙️</span>
+      <h2>Sistem Parametreleri</h2>
+    </div>
+    <div class="card-body">
+      <div class="form-grid">
+
+        <div class="form-group">
+          <label>Kamera Sayısı <span>*</span></label>
+          <input type="number" id="camCount" min="1" max="10000" value="" placeholder="Örn: 16">
+          <div class="error-msg" id="err-camCount">⚠ Geçerli bir kamera sayısı girin (≥1)</div>
+        </div>
+
+        <!-- RESOLUTION -->
+        <div class="form-group">
+          <label>Resolution <span>*</span></label>
+          <select id="resolution" onchange="onResolutionChange()">
+            <option value="">-- Seçiniz --</option>
+            <option value="1">1MP (720p)</option>
+            <option value="2">2MP (1080p)</option>
+            <option value="4">4MP (QHD)</option>
+            <option value="5">5MP</option>
+            <option value="8">8MP (4K)</option>
+            <option value="custom">Özel Bitrate Gir</option>
+          </select>
+          <div class="error-msg" id="err-resolution">⚠ Çözünürlük seçiniz</div>
+
+          <!-- Custom bitrate area -->
+          <div class="custom-bitrate-wrap" id="customBitrateWrap">
+            <label>Custom Bitrate (kbps) <span>*</span></label>
+            <input type="number" id="customBitrate" min="100" max="500000" step="100" placeholder="e.g. 6500">
+            <div class="hint">Enter custom bitrate based on H.264 / H.265 selection. Codec selection is informational only in this mode.</div>
+            <div class="error-msg" id="err-customBitrate">⚠ Please enter a valid bitrate value (> 0)</div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Encoding Mode <span>*</span></label>
+          <select id="codec">
+            <option value="">-- Select --</option>
+            <option value="h264">H.264</option>
+            <option value="h265">H.265 (HEVC)</option>
+          </select>
+          <div class="error-msg" id="err-codec">⚠ Please select encoding mode</div>
+        </div>
+
+        <!-- FPS DROPDOWN -->
+        <div class="form-group">
+          <label>Frame Rate (FPS) <span>*</span></label>
+          <select id="fps">
+            <option value="">-- Select --</option>
+            <option value="30">30 FPS</option>
+            <option value="25">25 FPS</option>
+            <option value="20">20 FPS</option>
+            <option value="15">15 FPS</option>
+            <option value="12.5">12.5 FPS</option>
+            <option value="10">10 FPS</option>
+            <option value="5">5 FPS</option>
+            <option value="1">1 FPS</option>
+          </select>
+          <div class="error-msg" id="err-fps">⚠ Please select FPS</div>
+        </div>
+
+        <div class="form-group">
+          <label>Daily Recording Hours <span>*</span></label>
+          <input type="number" id="hoursPerDay" min="1" max="24" value="" placeholder="e.g. 24">
+          <div class="error-msg" id="err-hoursPerDay">⚠ Enter a value between 1-24</div>
+        </div>
+
+        <div class="form-group">
+          <label>Saklama Süresi (Gün) <span>*</span></label>
+          <input type="number" id="days" min="1" max="365" value="" placeholder="Örn: 30">
+          <div class="error-msg" id="err-days">⚠ Geçerli bir gün sayısı girin (≥1)</div>
+        </div>
+
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Bitrate info -->
+      <div id="bitrateInfo" style="display:none; background:var(--navy); border:1px solid var(--border); border-radius:8px; padding:12px 16px;">
+        <div style="font-size:0.78rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;font-weight:600;">Used Bitrate</div>
+        <div style="font-family:'Rajdhani',sans-serif;font-size:1.3rem;font-weight:700;color:var(--accent);" id="bitrateDisplay">—</div>
+        <div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;" id="bitrateDesc">—</div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- RESULTS CARD -->
+  <div class="card results-card">
+    <div class="card-header">
+      <span class="icon">📊</span>
+      <h2>Hesaplama Sonuçları</h2>
+    </div>
+    <div class="card-body">
+      <div id="resultsArea">
+        <div class="empty-state">
+          <div class="icon">🗄️</div>
+          <p>Parametreleri doldurun,<br>sonuçlar otomatik hesaplanacaktır.</p>
+        </div>
+      </div>
+
+      <div class="export-section" id="exportSection" style="display:none;">
+        <h3>Export Options</h3>
+        <div style="margin-bottom:12px;">
+          <input type="text" id="projectName" placeholder="Enter Project Name (Optional)" style="width:100%; padding:10px; background:var(--input-bg); border:1px solid var(--border); border-radius:6px; color:var(--text); margin-bottom:10px;">
+        </div>
+        <div class="export-btns">
+          <button class="btn btn-excel" id="btnExcel" onclick="exportExcel()">
+            <span>📥</span> Export Excel
+          </button>
+          <button class="btn btn-pdf" id="btnPdf" onclick="exportPDF()">
+            <span>📄</span> Export PDF
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FORMULA REFERENCE -->
+  <div class="card formula-card">
+    <div class="card-header">
+      <span class="icon">🔢</span>
+      <h2>Bitrate Reference Table & Calculation Formula</h2>
+    </div>
+    <div class="card-body">
+      <div class="formula-body">
+        <div class="formula-item">
+          <h4>1MP (720p)</h4>
+          <div class="formula-row"><span>H.264</span><span>2048 kbps</span></div>
+          <div class="formula-row"><span>H.265</span><span>1024 kbps</span></div>
+        </div>
+        <div class="formula-item">
+          <h4>2MP (1080p)</h4>
+          <div class="formula-row"><span>H.264</span><span>4096 kbps</span></div>
+          <div class="formula-row"><span>H.265</span><span>2048 kbps</span></div>
+        </div>
+        <div class="formula-item">
+          <h4>4MP (2560×1440)</h4>
+          <div class="formula-row"><span>H.264</span><span>8192 kbps</span></div>
+          <div class="formula-row"><span>H.265</span><span>4096 kbps</span></div>
+        </div>
+        <div class="formula-item">
+          <h4>5MP (6MP)</h4>
+          <div class="formula-row"><span>H.264</span><span>10240 kbps</span></div>
+          <div class="formula-row"><span>H.265</span><span>5120 kbps</span></div>
+        </div>
+        <div class="formula-item">
+          <h4>8MP (4K - 3840×2160)</h4>
+          <div class="formula-row"><span>H.264</span><span>16384 kbps</span></div>
+          <div class="formula-row"><span>H.265</span><span>8192 kbps</span></div>
+        </div>
+        <div class="formula-item">
+          <h4>Özel Bitrate</h4>
+          <div class="formula-row"><span>Elle girilebilir</span></div>
+          <div class="formula-row"><span style="color:var(--text-muted);font-size:0.8rem;">"Özel Bitrate Gir" seçeneğini kullanın</span></div>
+        </div>
+      </div>
+      <div style="margin-top:20px;background:var(--navy);border-radius:10px;padding:16px;border:1px solid var(--border);">
+        <div style="font-size:0.78rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;font-weight:600;">Hesaplama Formülü</div>
+        <div style="font-family:'Rajdhani',sans-serif;font-size:1.05rem;color:var(--accent2);line-height:1.8;">
+          Storage (Bytes) = (Kamera × Bitrate[kbps] × 3600 × Günlük Saat × Gün) × 1024 ÷ 8
+        </div>
+        <div style="font-size:0.8rem;color:var(--text-muted);margin-top:8px;">
+          * 1 TiB = 1024 GiB &nbsp;|&nbsp; 1 TB = 1000 GB &nbsp;|&nbsp; 1 PiB = 1024 TiB &nbsp;|&nbsp; 1 PB = 1000 TB
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  CCTV Storage Calculator &nbsp;|&nbsp; IP Surveillance Systems &nbsp;|&nbsp; Calculations are based on theoretical values.
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── BITRATE TABLE ──
+const BITRATE = {
+  '1': { h264: 2048,  h265: 1024 },
+  '2': { h264: 4096,  h265: 2048 },
+  '4': { h264: 8192,  h265: 4096 },
+  '5': { h264: 10240, h265: 5120 },
+  '8': { h264: 16384, h265: 8192 }
+};
+
+const RES_LABELS  = { '1': '1MP (720p)', '2': '2MP (1080p)', '4': '4MP (QHD)', '5': '5MP', '8': '8MP (4K)', 'custom': 'Özel' };
+const CODEC_LABELS = { h264: 'H.264', h265: 'H.265 (HEVC)' };
+
+let lastResult = null;
+
+// ── SHOW/HIDE CUSTOM BITRATE ──
+function onResolutionChange() {
+  const res  = document.getElementById('resolution').value;
+  const wrap = document.getElementById('customBitrateWrap');
+  if (res === 'custom') {
+    wrap.classList.add('visible');
+  } else {
+    wrap.classList.remove('visible');
+    document.getElementById('customBitrate').value = '';
+    clearError('customBitrate');
+  }
+  calculate();
+}
+
+// ── VALIDATION ──
+function validate(id, condition) {
+  const el  = document.getElementById(id);
+  const err = document.getElementById('err-' + id);
+  if (!condition) {
+    if (el) el.classList.add('error');
+    if (err) err.classList.add('show');
+    return false;
+  }
+  if (el) el.classList.remove('error');
+  if (err) err.classList.remove('show');
+  return true;
+}
+
+function clearError(id) {
+  const el  = document.getElementById(id);
+  const err = document.getElementById('err-' + id);
+  if (el) el.classList.remove('error');
+  if (err) err.classList.remove('show');
+}
+
+// ── CALCULATE ──
+function calculate() {
+  const camCount   = parseInt(document.getElementById('camCount').value);
+  const resolution = document.getElementById('resolution').value;
+  const codec      = document.getElementById('codec').value;
+  const fps        = parseFloat(document.getElementById('fps').value);
+  const hours      = parseFloat(document.getElementById('hoursPerDay').value);
+  const days       = parseFloat(document.getElementById('days').value);
+
+  const v1 = validate('camCount',    camCount >= 1 && !isNaN(camCount));
+  const v2 = validate('resolution',  resolution !== '');
+  const v3 = validate('codec',       codec !== '');
+  const v4 = validate('fps',         !isNaN(fps) && fps > 0);
+  const v5 = validate('hoursPerDay', hours >= 1 && hours <= 24 && !isNaN(hours));
+  const v6 = validate('days',        days >= 1 && !isNaN(days));
+
+  // Custom bitrate validation (only when "custom" selected)
+  let bitrate;
+  if (resolution === 'custom') {
+    const cb = parseFloat(document.getElementById('customBitrate').value);
+    const v7 = validate('customBitrate', cb > 0 && !isNaN(cb));
+    if (!v1 || !v2 || !v3 || !v4 || !v5 || !v6 || !v7) { showEmpty(); return; }
+    bitrate = cb;
+  } else {
+    clearError('customBitrate');
+    if (!v1 || !v2 || !v3 || !v4 || !v5 || !v6) { showEmpty(); return; }
+    bitrate = BITRATE[resolution][codec];
+  }
+
+  // FPS scaling: Hikvision step-based multiplier (not linear)
+  let fpsMultiplier;
+  if (fps >= 25) {
+    fpsMultiplier = 1.0;
+  } else if (fps >= 20) {
+    fpsMultiplier = 0.75;
+  } else if (fps >= 12) {
+    fpsMultiplier = 0.5;
+  } else {
+    fpsMultiplier = 0.375;
+  }
+  const effBitrate = bitrate * fpsMultiplier;
+
+  document.getElementById('bitrateDisplay').textContent =
+    effBitrate.toFixed(0) + ' kbps  (FPS düzeltmesi: ×' + fpsMultiplier.toFixed(2) + ')';
+  document.getElementById('bitrateDesc').textContent =
+    (resolution === 'custom' ? 'Özel Bitrate' : RES_LABELS[resolution]) +
+    ' · ' + CODEC_LABELS[codec] + ' · ' + fps + ' FPS';
+  document.getElementById('bitrateInfo').style.display = 'block';
+
+  // Storage calculation (kbps → bytes)
+  // Hikvision uses binary (1024) conversion: Total bytes = (cameras × bitrate[kbps] × 1024 × 3600 × hours × days) / 8
+  const totalBytes = (camCount * effBitrate * 1024 * 3600 * hours * days) / 8;
+  
+  // Decimal (SI) units
+  const storageMB  = totalBytes / (1000 * 1000);
+  const storageGB  = totalBytes / (1000 * 1000 * 1000);
+  const storageTB  = totalBytes / (1000 * 1000 * 1000 * 1000);
+  const storagePB  = totalBytes / (1000 * 1000 * 1000 * 1000 * 1000);
+  
+  // Binary (IEC) units
+  const storageMiB = totalBytes / (1024 * 1024);
+  const storageGiB = totalBytes / (1024 * 1024 * 1024);
+  const storageTiB = totalBytes / (1024 * 1024 * 1024 * 1024);
+  const storagePiB = totalBytes / (1024 * 1024 * 1024 * 1024 * 1024);
+
+  lastResult = {
+    inputs: { camCount, resolution, codec, fps, hours, days, bitrate, effBitrate, fpsFactor: fpsMultiplier },
+    storageMB, storageGB, storageTB, storagePB, storageMiB, storageGiB, storageTiB, storagePiB
+  };
+
+  renderResults(lastResult);
+}
+
+function showEmpty() {
+  document.getElementById('resultsArea').innerHTML = `
+    <div class="empty-state">
+      <div class="icon">⚠️</div>
+      <p>Lütfen tüm alanları doğru şekilde doldurunuz.</p>
+    </div>`;
+  document.getElementById('exportSection').style.display = 'none';
+  document.getElementById('bitrateInfo').style.display = 'none';
+  lastResult = null;
+}
+
+function fmt(n) {
+  if (n >= 1000) return n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (n >= 1)    return n.toFixed(3);
+  return n.toFixed(6);
+}
+
+function renderResults(r) {
+  const html = `
+    <div class="summary-strip">
+      <div class="summary-item">
+        <div class="val">${r.inputs.camCount}</div>
+        <div class="lbl">Kamera</div>
+      </div>
+      <div class="summary-item">
+        <div class="val">${r.inputs.effBitrate.toFixed(0)} kbps</div>
+        <div class="lbl">Etkin Bitrate</div>
+      </div>
+      <div class="summary-item">
+        <div class="val">${r.inputs.days} Gün</div>
+        <div class="lbl">Saklama</div>
+      </div>
+    </div>
+
+    <table class="result-table">
+      <thead>
+        <tr>
+          <th>Birim</th>
+          <th>Açıklama</th>
+          <th>Değer</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="unit-label">GB</span></td>
+          <td><span class="desc-label">Gigabyte (1 GB = 10⁹ B)</span></td>
+          <td><span class="value-label">${fmt(r.storageGB)}</span></td>
+        </tr>
+        <tr class="highlight">
+          <td><span class="unit-label">TB</span></td>
+          <td><span class="desc-label">Terabyte (1 TB = 1,000 GB)</span></td>
+          <td><span class="value-label">${fmt(r.storageTB)}</span></td>
+        </tr>
+        <tr>
+          <td><span class="unit-label">PB</span></td>
+          <td><span class="desc-label">Petabyte (1 PB = 1,000 TB)</span></td>
+          <td><span class="value-label">${fmt(r.storagePB)}</span></td>
+        </tr>
+        <tr class="highlight">
+          <td><span class="unit-label">TiB</span></td>
+          <td><span class="desc-label">Tebibyte (1 TiB = 1,024⁴ B)</span></td>
+          <td><span class="value-label">${fmt(r.storageTiB)}</span></td>
+        </tr>
+        <tr>
+          <td><span class="unit-label">PiB</span></td>
+          <td><span class="desc-label">Pebibyte (1 PiB = 1,024⁵ B)</span></td>
+          <td><span class="value-label">${fmt(r.storagePiB)}</span></td>
+        </tr>
+      </tbody>
+    </table>`;
+
+  document.getElementById('resultsArea').innerHTML = html;
+  document.getElementById('exportSection').style.display = 'block';
+}
+
+// ── EXPORT EXCEL ──
+function exportExcel() {
+  if (!lastResult) return;
+  const r = lastResult;
+  const projectName = document.getElementById('projectName').value || 'CCTV_Storage_Report';
+  const resLabel = r.inputs.resolution === 'custom'
+    ? ('Custom — ' + r.inputs.bitrate + ' kbps')
+    : RES_LABELS[r.inputs.resolution];
+
+  const wb = XLSX.utils.book_new();
+  const wsData = [
+    ['CCTV STORAGE CALCULATION REPORT', ''],
+    ['', ''],
+    ['INPUT PARAMETERS', ''],
+    ['Parameter', 'Value'],
+    ['Camera Count',         r.inputs.camCount],
+    ['Resolution / Bitrate',  resLabel],
+    ['Encoding Mode',        CODEC_LABELS[r.inputs.codec]],
+    ['Frame Rate (FPS)',                   r.inputs.fps + ' FPS'],
+    ['FPS Adjustment Factor',  r.inputs.fpsFactor.toFixed(4) + ' (Hikvision step-based)'],
+    ['Effective Bitrate',         r.inputs.effBitrate.toFixed(0) + ' kbps'],
+    ['Daily Recording Hours',   r.inputs.hours + ' hours'],
+    ['Storage Duration',        r.inputs.days + ' days'],
+    ['', ''],
+    ['STORAGE RESULTS', ''],
+    ['Unit', 'Value'],
+    ['GB  (Gigabyte)',  parseFloat(r.storageGB.toFixed(3))],
+    ['TB  (Terabyte)',  parseFloat(r.storageTB.toFixed(3))],
+    ['PB  (Petabyte)',  parseFloat(r.storagePB.toFixed(6))],
+    ['TiB (Tebibyte)',  parseFloat(r.storageTiB.toFixed(3))],
+    ['PiB (Pebibyte)',  parseFloat(r.storagePiB.toFixed(6))],
+    ['', ''],
+    ['NOTES', ''],
+    ['Calculation Formula: Storage (Bytes) = (Cameras × Bitrate[kbps] × 3600 × Daily Hours × Days) × 1024 ÷ 8', ''],
+  ];
+
+  const ws = XLSX.utils.aoa_to_sheet(wsData);
+  ws['!cols'] = [{ wch: 40 }, { wch: 24 }];
+  ws['!merges'] = [
+    { s: { r:0,  c:0 }, e: { r:0,  c:1 } },
+    { s: { r:2,  c:0 }, e: { r:2,  c:1 } },
+    { s: { r:13, c:0 }, e: { r:13, c:1 } },
+    { s: { r:21, c:0 }, e: { r:21, c:1 } },
+    { s: { r:22, c:0 }, e: { r:22, c:1 } },
+  ];
+
+  const thick = { style:'medium', color:{rgb:'555555'} };
+  const thin  = { style:'thin',   color:{rgb:'999999'} };
+  const mk = (t,b,l,r) => ({top:t,bottom:b,left:l,right:r});
+
+  const styleCell = (ref, style) => {
+    if (!ws[ref]) ws[ref] = { v:'', t:'s' };
+    ws[ref].s = style;
+  };
+
+  const titleStyle = {
+    font: { bold:true, sz:15, color:{rgb:'FFFFFF'} },
+    fill: { fgColor:{rgb:'C0253B'} },
+    alignment: { horizontal:'center', vertical:'center' },
+    border: mk(thick,thick,thick,thick)
+  };
+  const sectionStyle = {
+    font: { bold:true, sz:12, color:{rgb:'FFFFFF'} },
+    fill: { fgColor:{rgb:'1D3550'} },
+    alignment: { horizontal:'left', vertical:'center' },
+    border: mk(thick,thick,thick,thick)
+  };
+  const colHeaderStyle = {
+    font: { bold:true, sz:11, color:{rgb:'FFFFFF'} },
+    fill: { fgColor:{rgb:'2A4060'} },
+    alignment: { horizontal:'center', vertical:'center' },
+    border: mk(thick,thick,thick,thick)
+  };
+  const labelStyle = (alt) => ({
+    font: { bold:true, sz:11, color:{rgb:'1A1A1A'} },
+    fill: { fgColor:{rgb: alt ? 'EEF3FA' : 'F5F8FD'} },
+    alignment: { horizontal:'left', vertical:'center' },
+    border: mk(thin,thin,thick,thin)
+  });
+  const valueStyle = (alt) => ({
+    font: { bold:false, sz:11, color:{rgb:'1A1A1A'} },
+    fill: { fgColor:{rgb: alt ? 'FFFFFF' : 'F9FBFF'} },
+    alignment: { horizontal:'left', vertical:'center' },
+    border: mk(thin,thin,thin,thick)
+  });
+  const numStyle = (alt) => ({
+    font: { bold:true, sz:11, color:{rgb:'0A3D62'} },
+    fill: { fgColor:{rgb: alt ? 'EAF4FD' : 'F5FAFE'} },
+    alignment: { horizontal:'right', vertical:'center' },
+    border: mk(thin,thin,thin,thick)
+  });
+
+  styleCell('A1', titleStyle); styleCell('B1', titleStyle);
+  styleCell('A3', sectionStyle); styleCell('B3', sectionStyle);
+  styleCell('A4', colHeaderStyle); styleCell('B4', colHeaderStyle);
+  for (let i = 5; i <= 12; i++) {
+    const alt = (i%2===0);
+    styleCell('A'+i, labelStyle(alt));
+    styleCell('B'+i, valueStyle(alt));
+  }
+  styleCell('A14', sectionStyle); styleCell('B14', sectionStyle);
+  styleCell('A15', colHeaderStyle); styleCell('B15', colHeaderStyle);
+  for (let i = 16; i <= 20; i++) {
+    const alt = (i%2===0);
+    styleCell('A'+i, labelStyle(alt));
+    styleCell('B'+i, numStyle(alt));
+  }
+  styleCell('A22', sectionStyle); styleCell('B22', sectionStyle);
+  styleCell('A23', {
+    font: { italic:true, sz:10, color:{rgb:'1A1A1A'} },
+    fill: { fgColor:{rgb:'F0F5FF'} },
+    alignment: { horizontal:'left', vertical:'center', wrapText:true },
+    border: mk(thin,thick,thick,thick)
+  });
+
+  ws['!rows'] = [];
+  ws['!rows'][0]  = { hpt: 36 };
+  ws['!rows'][2]  = { hpt: 26 };
+  ws['!rows'][3]  = { hpt: 22 };
+  ws['!rows'][13] = { hpt: 26 };
+  ws['!rows'][14] = { hpt: 22 };
+  ws['!rows'][21] = { hpt: 26 };
+
+  XLSX.utils.book_append_sheet(wb, ws, 'Storage Report');
+  XLSX.writeFile(wb, projectName + '_CCTV_Report.xlsx');
+  showToast('Excel file downloaded: ' + projectName + '_CCTV_Report.xlsx', 'success');
+}
+
+// ── TÜRKÇE → ASCII ──
+function tr(s) {
+  return s
+    .replace(/Ğ/g,'G').replace(/ğ/g,'g')
+    .replace(/Ü/g,'U').replace(/ü/g,'u')
+    .replace(/Ş/g,'S').replace(/ş/g,'s')
+    .replace(/İ/g,'I').replace(/ı/g,'i')
+    .replace(/Ö/g,'O').replace(/ö/g,'o')
+    .replace(/Ç/g,'C').replace(/ç/g,'c');
+}
+
+// ── EXPORT PDF ──
+function exportPDF() {
+  if (!lastResult) return;
+  const r = lastResult;
+  const projectName = document.getElementById('projectName').value || 'CCTV_Storage_Report';
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const margin = 15;
+  const colW   = pageW - margin * 2;
+
+  // Color Palette
+  const colors = {
+    red: [238, 60, 67],        // ee3c43
+    darkGrey: [149, 156, 161], // 959ca1
+    grey: [176, 190, 197],     // b0bec5
+    lightGrey: [229, 236, 242], // e5ecf2
+    lightBlack: [37, 51, 63],  // 25333f
+    white: [255, 255, 255]     // ffffff
+  };
+
+  doc.setFillColor(...colors.white);
+  doc.rect(0,0,pageW,pageH,'F');
+
+  // ── HEADER ──
+const now = new Date();
+
+// Ana arka plan (siyah)
+doc.setFillColor(0, 0, 0);
+doc.rect(0, 0, pageW, 44, 'F');
+
+// Sol logo şeridi (siyah)
+doc.setFillColor(0, 0, 0);
+doc.rect(0, 0, 52, 44, 'F');
+
+// Sağ proje şeridi (siyah)
+doc.setFillColor(0, 0, 0);
+doc.rect(pageW - 48, 0, 48, 44, 'F');
+
+  // Sol separator çizgisi
+  doc.setDrawColor(255, 255, 255);
+  doc.setLineWidth(0.3);
+  doc.line(52, 4, 52, 40);
+
+  // Sağ separator çizgisi
+  doc.line(pageW - 48, 4, pageW - 48, 40);
+
+try {
+  const NGX_LOGO = 'data:image/jpeg;base64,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'; 
+doc.addImage(
+  NGX_LOGO,
+  'JPEG',
+  margin - 10, 14,   // ← sola (margin-3), ↓ aşağı (8)
+  42,
+  15
+);
+} catch(e) {
+  
+
+}
+
+// ── ORTA BAŞLIK ALANI ──
+// Üst etiket
+doc.setFont('helvetica', 'normal');
+doc.setFontSize(8);
+doc.setTextColor(255, 200, 200);
+doc.text('T E C H N I C A L   R E P O R T', 57, 16); // 11 → 14
+
+// Ana başlık
+doc.setFont('helvetica', 'bold');
+doc.setFontSize(14.75);
+doc.setTextColor(255, 255, 255);
+doc.text('CCTV STORAGE CALCULATION REPORT', 57, 28); // 22 → 25
+  
+  // ── SAĞ PROJE ALANI ──
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(255, 200, 200);
+  doc.text('P R O J E C T', pageW - 24, 13, { align: 'center' });
+
+
+  // Proje ismi — uzun isimleri otomatik küçült
+  const pName = tr(document.getElementById('projectName').value || '\u2014');
+  let pFontSize = 10;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(pFontSize);
+  while (doc.getTextWidth(pName) > 36 && pFontSize > 5) {
+    pFontSize -= 0.5;
+    doc.setFontSize(pFontSize);
+  }
+  doc.setTextColor(255, 255, 255);
+  doc.text(pName, pageW - 24, 23, { align: 'center' });
+
+  // Tarih
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(12);
+  doc.setTextColor(255, 200, 200);
+  doc.text(now.toLocaleDateString('en-GB'), pageW - 24, 35, { align: 'center' });
+
+  // ── ALT KOYU ŞERİT ──
+  doc.setFillColor(26, 36, 53);
+  doc.rect(0, 44, pageW, 3, 'F');
+
+  // ── BİLGİ BARI ──
+  doc.setFillColor(245, 247, 250);
+  doc.rect(0, 47, pageW, 9, 'F');
+  doc.setDrawColor(210, 220, 232);
+  doc.setLineWidth(0.3);
+  doc.line(0, 56, pageW, 56);
+
+  // Sol: kırmızı nokta + tarih
+  doc.setFillColor(...colors.red);
+  doc.circle(margin + 2, 51.5, 1.2, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7);
+  doc.setTextColor(60, 72, 88);
+  doc.text('Report Date:', margin + 5.5, 52.5);
+  doc.setFont('helvetica', 'normal');
+  const dateStr = now.toLocaleDateString('en-US') + '  |  ' + now.toLocaleTimeString('en-US');
+  doc.text(dateStr, margin + 26, 52.5);
+
+  // Sağ: kırmızı nokta + not
+  doc.setFillColor(...colors.red);
+  doc.circle(pageW - margin - 2, 51.5, 1.2, 'F');
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7);
+  doc.setTextColor(100, 112, 128);
+  doc.text('Calculations based on theoretical values actual results may vary.', pageW - margin - 4, 52.5, { align: 'right' });
+
+  const resLabel = r.inputs.resolution === 'custom'
+    ? ('Custom — ' + r.inputs.bitrate + ' kbps')
+    : RES_LABELS[r.inputs.resolution];
+
+  let y = 60;
+
+  // Input Parameters Table with light black header
+  doc.autoTable({
+    startY: y,
+    head: [['INPUT PARAMETERS', '']],
+    body: [
+      ['Camera Count',           r.inputs.camCount.toString()],
+      ['Resolution / Bitrate',   resLabel],
+      ['Encoding Mode',          CODEC_LABELS[r.inputs.codec]],
+      ['Frame Rate (FPS)',       r.inputs.fps + ' FPS'],
+      ['Effective Bitrate',      r.inputs.effBitrate.toFixed(0) + ' kbps'],
+      ['Daily Recording Hours',  r.inputs.hours + ' Hours'],
+      ['Storage Duration',       r.inputs.days + ' Days'],
+    ],
+    margin: { left:margin, right:margin },
+    tableWidth: colW,
+    theme: 'grid',
+    headStyles: {
+      fillColor: colors.lightBlack,
+      textColor: colors.white,
+      fontStyle:'bold',
+      fontSize:11,
+      halign:'left',
+      cellPadding:{top:5,bottom:5,left:5,right:5}
+    },
+    columnStyles: {
+      0: { cellWidth: 75, fontStyle:'bold', textColor: colors.lightBlack, fillColor: colors.lightGrey },
+      1: { cellWidth: colW-75, textColor: colors.lightBlack, fillColor: colors.white },
+    },
+    bodyStyles: { fontSize:10, cellPadding:{top:4,bottom:4,left:5,right:5}, textColor: colors.lightBlack },
+    alternateRowStyles: { fillColor: colors.lightGrey },
+    styles: { lineColor: colors.grey, lineWidth:0.3 },
+  });
+
+  y = doc.lastAutoTable.finalY + 8;
+
+// Storage Results Table with red header (dynamic units)
+
+// Storage Results Table with red header (dynamic units + left aligned values)
+
+doc.autoTable({
+  startY: y,
+  head: [['STORAGE RESULTS', 'Value']],
+  body: (r.storagePiB >= 1)
+    ? [
+        ['PB  —  Petabyte',  fmt(r.storagePB)  + ' PB'],
+        ['PiB —  Pebibyte',  fmt(r.storagePiB) + ' PiB'],
+      ]
+    : [
+        ['TB  —  Terabyte',  fmt(r.storageTB)  + ' TB'],
+        ['TiB —  Tebibyte',  fmt(r.storageTiB) + ' TiB'],
+      ],
+  margin: { left: margin, right: margin },
+  tableWidth: colW,
+  theme: 'grid',
+  headStyles: {
+    fillColor: colors.red,
+    textColor: colors.white,
+    fontStyle: 'bold',
+    fontSize: 11,
+    cellPadding: { top: 5, bottom: 5, left: 5, right: 5 }
+  },
+  columnStyles: {
+    0: { cellWidth: 75, fontStyle: 'bold', textColor: colors.lightBlack, fillColor: colors.lightGrey },
+    1: { 
+      cellWidth: colW - 75,
+      fontStyle: 'bold',
+      textColor: colors.red,
+      halign: 'left', // sağdan sola alındı
+      fillColor: colors.white
+    },
+  },
+  bodyStyles: {
+    fontSize: 11,
+    cellPadding: { top: 5, bottom: 5, left: 5, right: 5 },
+    textColor: colors.lightBlack
+  },
+  alternateRowStyles: { fillColor: colors.lightGrey },
+  styles: { lineColor: colors.grey, lineWidth: 0.3 },
+});
+
+  // Footer
+  doc.setFillColor(...colors.red);
+  doc.rect(0, pageH-10, pageW, 10, 'F');
+  doc.setFont('helvetica','normal');
+  doc.setFontSize(8);
+  doc.setTextColor(...colors.white);
+  doc.text('CCTV Storage Calculator ', pageW/2, pageH-4, {align:'center'});
+
+  doc.save(projectName + '_CCTV_Report.pdf');
+  showToast('PDF file downloaded: ' + projectName + '_CCTV_Report.pdf', 'success');
+}
+
+// ── TOAST ──
+function showToast(msg, type='') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast ' + type;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ── LIVE UPDATE ──
+document.querySelectorAll('input, select').forEach(el => {
+  el.addEventListener('input', calculate);
+  el.addEventListener('change', calculate);
+});
+</script>
+</body>
+</html>
